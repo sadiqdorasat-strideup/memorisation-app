@@ -1,7 +1,7 @@
 import { render, type ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { Practice, type Verdict } from "./practice";
-import { afterPass, load, parse, PASSES_NEEDED, save, today, todaysLesson, withTry, type Progress, type Try } from "./progress";
+import { afterPass, carryOn, load, parse, PASSES_NEEDED, save, today, todaysLesson, withTry, type Progress, type Try } from "./progress";
 import { ayahRange, describe, lessonCount, lessonRange, linesIn, loadQuran, pageOf, partsOf, surahs, type Range } from "./quran";
 import "./style.css";
 
@@ -72,11 +72,12 @@ function Home({ progress, update, go }: ScreenProps) {
   const range = finished ? null : lessonRange(lesson);
   const started = progress.step > 0 || progress.passes > 0;
   const next = done && lesson + 1 < lessonCount ? lessonRange(lesson + 1) : null;
+  const extra = !done && progress.completed.at(-1) === today();
 
   return (
     <>
       <header>
-        <h1>{done ? "Today's lesson is done" : finished ? "You've finished every lesson" : "Today's lesson"}</h1>
+        <h1>{done ? "Today's lesson is done" : finished ? "You've finished every lesson" : extra ? "Extra lesson" : "Today's lesson"}</h1>
       </header>
       {range && (
         <section class="card">
@@ -88,7 +89,24 @@ function Home({ progress, update, go }: ScreenProps) {
           {!done && <button type="button" class="quiet" onClick={() => go("exam")}>Take the test</button>}
         </section>
       )}
-      {next && <p>Tomorrow: {describe(next)}. {lessonFacts(next)}.</p>}
+      {extra && !finished && <p>Today's lesson is done, so this one is a bonus. Whatever you don't finish waits for tomorrow.</p>}
+      {next && (
+        <section class="card">
+          <p class="eyebrow">Tomorrow, or now if you want more</p>
+          <h2>{describe(next)}</h2>
+          <p>{lessonFacts(next)}</p>
+          <button
+            type="button"
+            class="quiet"
+            onClick={() => {
+              update(carryOn);
+              go("learn");
+            }}
+          >
+            Start the next lesson
+          </button>
+        </section>
+      )}
       <section class="card">
         <h2>Test yourself on any section</h2>
         <button type="button" class="quiet" onClick={() => go("any")}>Choose a section</button>
@@ -192,8 +210,19 @@ function Exam({ progress, update, go }: ScreenProps) {
         <section class="card">
           <Dots passes={PASSES_NEEDED} />
           <h2>{describe(range)}</h2>
-          <p>The next lesson opens tomorrow.</p>
-          <button type="button" class="main" onClick={() => go("home")}>Done</button>
+          <button type="button" class="main" onClick={() => go("home")}>Done for today</button>
+          {lesson + 1 < lessonCount && (
+            <button
+              type="button"
+              class="quiet"
+              onClick={() => {
+                update(carryOn);
+                go("learn");
+              }}
+            >
+              Start the next lesson
+            </button>
+          )}
         </section>
         <Caution />
       </>

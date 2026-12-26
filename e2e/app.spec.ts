@@ -20,7 +20,7 @@ test("a new lesson starts at Al-Baqarah 1 and remembers its place", async ({ pag
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Part 2 of 4");
 });
 
-test("a finished lesson opens the next one only the day after", async ({ page }) => {
+test("the next lesson can be started early, and the day after works as usual", async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 0, 5, 23, 50));
   await page.goto("/");
   await page.evaluate(() =>
@@ -29,9 +29,27 @@ test("a finished lesson opens the next one only the day after", async ({ page })
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today's lesson is done");
   await expect(button(page, "Take the test")).toHaveCount(0);
+  await button(page, "Start the next lesson").click();
+  await button(page, "Next").click();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Extra lesson");
+  await expect(page.getByRole("heading", { name: "Al-Baqara 5 to 7" })).toBeVisible();
+  // Left unfinished, it becomes the next day's lesson, with its place kept.
   await page.clock.setFixedTime(new Date(2026, 0, 6, 0, 10));
   await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today's lesson");
   await expect(page.getByRole("heading", { name: "Al-Baqara 5 to 7" })).toBeVisible();
+  await expect(button(page, "Continue")).toBeVisible();
+  // Two finished in one day still leave one for the next.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "progress",
+      JSON.stringify({ version: 1, completed: ["2026-01-05", "2026-01-05"], step: 0, passes: 0, extra: "2026-01-05", tries: [] }),
+    ),
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today's lesson");
+  await expect(page.getByRole("heading", { name: "Al-Baqara 8 to 11" })).toBeVisible();
 });
 
 test("a clean recitation is followed to the end", async ({ page }) => {

@@ -24,6 +24,8 @@ export interface Progress {
   /** Steps done and clean passes in a row, for the lesson being learned. */
   step: number;
   passes: number;
+  /** The local date the reciter chose to carry on past the day's lesson. It only matters that day. */
+  extra?: string;
   /** Recent recitations, to check Tilawa's judgement with. */
   tries: Try[];
 }
@@ -65,15 +67,17 @@ export const save = (p: Progress) => localStorage.setItem(KEY, JSON.stringify(p)
 
 export const withTry = (p: Progress, t: Try): Progress => ({ ...p, tries: [...p.tries, t].slice(-TRIES_KEPT) });
 
-/** Today's lesson: the next one, or the one just finished if it was finished today. */
+/** Today's lesson: the next one, or the one just finished if it was finished today and they aren't carrying on. */
 export function todaysLesson(p: Progress): { lesson: number; done: boolean } {
-  const done = p.completed.at(-1) === today();
+  const done = p.completed.at(-1) === today() && p.extra !== today();
   return { lesson: done ? p.completed.length - 1 : p.completed.length, done };
 }
 
-/** After a test pass. Three clean ones in a row finish the lesson. */
+/** After a test pass. Three clean ones in a row finish the lesson, including an extra one. */
 export function afterPass(p: Progress, clean: boolean): Progress {
   const passes = clean ? p.passes + 1 : 0;
   if (passes < PASSES_NEEDED) return { ...p, passes };
-  return { ...p, completed: [...p.completed, today()], step: 0, passes: 0 };
+  return { ...p, completed: [...p.completed, today()], step: 0, passes: 0, extra: undefined };
 }
+
+export const carryOn = (p: Progress): Progress => ({ ...p, extra: today() });

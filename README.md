@@ -3,7 +3,7 @@
 A web app for memorising the Quran about five mushaf lines a day, from Al-Baqarah to An-Nas. It runs in Safari on an iPhone and can be added to the home screen.
 
 - **Lesson:** listen to Al-Husary, read each line aloud, then recite it with the words hidden, joining the lines together as you go.
-- **Test:** the lesson is complete after three clean passes in a row with the text hidden. Any mistake starts the count again. The next lesson opens the next day.
+- **Test:** the lesson is complete after three clean passes in a row with the text hidden. Any mistake starts the count again. The next lesson is for the next day, or can be started early.
 - **Any section:** pick any surah and ayahs to recite.
 
 [Tilawa](https://github.com/yazinsai/tilawa) does the listening on the phone. No audio leaves it. Tilawa checks only whole words by default; the app also turns on its checks for harakat, letters and shadda, which count as mistakes, and tajweed, which is shown as notes. `src/mistakes.ts` holds those rules and the false alarms it filters out.
