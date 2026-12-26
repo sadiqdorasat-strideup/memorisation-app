@@ -9,6 +9,23 @@ export interface Mistake {
   outcome: "missed" | "corrected" | "unclear";
   errorClass: string;
   location: { surah: number; ayah: number; word: number };
+  /** For a harakah, what was heard and what it should have been. */
+  detail?: string;
+}
+
+const VOWELS: Record<string, string> = {
+  a: "fatha", i: "kasra", u: "damma", ā: "long a", ī: "long i", ū: "long u",
+};
+
+/** Tilawa gives the word's sounds as expected and as heard. Names the one vowel that differs. */
+function vowelDetail({ expected = "", observed = "" }: CheckerEvent): string | undefined {
+  const want = [...expected];
+  const got = [...observed];
+  if (want.length !== got.length) return;
+  const changed = want.flatMap((w, i) => (w === got[i] ? [] : [i]));
+  if (changed.length !== 1) return;
+  const [shouldBe, heard] = [VOWELS[want[changed[0]]], VOWELS[got[changed[0]]]];
+  return shouldBe && heard ? `${heard} instead of ${shouldBe}` : undefined;
 }
 
 const CERTAINTY = { missed: 2, corrected: 1, unclear: 0 };
@@ -38,10 +55,12 @@ export function findMistakes(events: EngineEvent[]): Mistake[] {
   const mistakes: Mistake[] = [];
   for (const [id, { event, at }] of final) {
     const { errorClass, location } = event;
-    if (event.state === "confirmed") mistakes.push({ outcome: "missed", errorClass, location });
-    else if (event.state === "uncertain") mistakes.push({ outcome: "unclear", errorClass, location });
+    const detail = vowelDetail(event);
+    const mistake = { errorClass, location, ...(detail && { detail }) };
+    if (event.state === "confirmed") mistakes.push({ outcome: "missed", ...mistake });
+    else if (event.state === "uncertain") mistakes.push({ outcome: "unclear", ...mistake });
     else if (event.state === "resolved" && !replaced(id, event, at))
-      mistakes.push({ outcome: "corrected", errorClass, location });
+      mistakes.push({ outcome: "corrected", ...mistake });
   }
   // One slip can be reported at two neighbouring words. Keep the most certain one.
   return mistakes.filter(

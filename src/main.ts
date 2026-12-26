@@ -28,6 +28,8 @@ const MISTAKES: Record<string, string> = {
   omitted_word: "Missed",
   added_word: "Heard an extra word near",
   skipped_passage: "Skipped from",
+  short_vowel: "Wrong harakah on",
+  long_vowel: "Wrong long vowel on",
 };
 
 interface Take {
@@ -136,7 +138,10 @@ async function start() {
       loadSeconds = round((performance.now() - began) / 1000);
       progress.hidden = true;
     }
-    session = tilawa.startMemorization(passage, { confirm: { after: "next-word" } });
+    session = tilawa.startMemorization(passage, {
+      confirm: { after: "next-word" },
+      pronunciation: { classes: ["short_vowel", "long_vowel"] }, // harakat; off in Tilawa by default
+    });
     session.subscribe(onEvent);
     const bar = meter.firstElementChild as HTMLElement;
     const mic = await tilawa.listen(session, {
@@ -212,7 +217,7 @@ function showResults(mistakes: Mistake[], seconds: number, secondsBehind: number
       line(
         m.outcome === "unclear" ? "Not sure about" : (MISTAKES[m.errorClass] ?? m.errorClass),
         indexOf.get(wordKey(m.location))!,
-        ` (ayah ${m.location.ayah})${m.outcome === "corrected" ? ", then corrected" : ""}`,
+        `${m.detail ? `: ${m.detail}` : ""} (ayah ${m.location.ayah})${m.outcome === "corrected" ? ", then corrected" : ""}`,
       ),
     ),
     ...repeats.map((i) => line("Went back to", i, ` (ayah ${words[i].key.split(":")[1]})`)),
@@ -226,7 +231,7 @@ function showResults(mistakes: Mistake[], seconds: number, secondsBehind: number
     notHeard: words.filter((_, i) => !said.has(i)).map((w) => w.key),
     wentBackTo: repeats.map((i) => words[i].key),
     log: events.flatMap((e) =>
-      e.type === "checker" ? [`${round(e.timeMs / 1000)}s ${e.state} ${e.errorClass} ${wordKey(e.location)}`] : [],
+      e.type === "checker" ? [`${round(e.timeMs / 1000)}s ${e.state} ${e.errorClass} ${wordKey(e.location)} ${e.expected ?? ""}>${e.observed ?? ""}`] : [],
     ),
     wordsFollowed: `${said.size}/${words.length}`,
     seconds: round(seconds),
