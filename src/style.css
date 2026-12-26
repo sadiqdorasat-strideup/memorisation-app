@@ -14,6 +14,8 @@
   --accent: light-dark(#17664d, #6fcfa9);
   --on-accent: light-dark(#ffffff, #10231c);
   --wrong: light-dark(#a92f2f, #ff9d94);
+  --corrected: light-dark(#8a5a00, #f2c14e);
+  --corrected-bg: light-dark(#fbeccb, #453612);
   --wrong-bg: light-dark(#fbe4e0, #4c2522);
 }
 
@@ -50,7 +52,8 @@ footer { font-size: 0.875rem; }
 .word { border-radius: 0.3rem; }
 .word.said { color: var(--accent); }
 .word.wrong { color: var(--wrong); background: var(--wrong-bg); }
-.hide .word:not(.said, .wrong) { color: transparent; border-bottom: 2px solid var(--line); }
+.word.corrected { color: var(--corrected); background: var(--corrected-bg); }
+.hide .word:not(.said, .wrong, .corrected) { color: transparent; border-bottom: 2px solid var(--line); }
 .ayah-end { color: var(--muted); font-size: 1.3rem; }
 
 #status { margin: 0; min-height: 3em; }

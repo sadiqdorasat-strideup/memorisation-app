@@ -1,6 +1,7 @@
-import type { CheckerEvent, EngineEvent, TilawaSession } from "@tilawa/core";
+import type { EngineEvent, TilawaSession } from "@tilawa/core";
 import { createTilawa, prepareMicrophone } from "@tilawa/core/web";
 import type { Microphone, Tilawa } from "@tilawa/core/web";
+import { findMistakes, findRepeats, type Mistake } from "./mistakes";
 import { passageFromUrl, wordKey, wordsOf } from "./passage";
 import "./style.css";
 
@@ -32,6 +33,9 @@ const MISTAKES: Record<string, string> = {
 interface Take {
   result: string;
   mistakes: string[];
+  wentBackTo: string[];
+  /** Everything Tilawa suspected, with times, to check its judgement against what was really said. */
+  log: string[];
   wordsFollowed: string;
   seconds: number;
   /** How far behind the voice the app was when Stop was tapped. Near 0 is good. */
@@ -46,6 +50,7 @@ let tilawa: Tilawa | null = null;
 let loadSeconds: number | null = null;
 let current: { session: TilawaSession; mic: Microphone; startedAt: number } | null = null;
 let said = new Set<number>();
+let events: EngineEvent[] = [];
 let wakeLock: WakeLockSentinel | null = null;
 
 function drawPassage() {
@@ -67,6 +72,7 @@ function drawPassage() {
 }
 
 function onEvent(e: EngineEvent) {
+  events.push(e);
   if (e.type === "position") {
     const best = e.observed[0];
     if (e.state !== "locked" || !best) return;
@@ -78,18 +84,26 @@ function onEvent(e: EngineEvent) {
       spans.get(words[i].key)!.classList.add("said");
     }
   } else if (e.type === "checker") {
-    // "resolved" means the reader corrected themselves, so the mark comes off again.
-    spans.get(wordKey(e.location))?.classList.toggle("wrong", e.state === "confirmed");
+    markMistakes(findMistakes(events).filter(inPassage));
+    // "due" is a gap the reader has already read past: red until they go back for it.
+    if (e.due) spans.get(wordKey(e.location))?.classList.add("wrong");
   }
 }
 
-const inPassage = (m: CheckerEvent) => indexOf.has(wordKey(m.location));
+const inPassage = (m: Mistake) => indexOf.has(wordKey(m.location));
+
+function markMistakes(mistakes: Mistake[]) {
+  for (const span of spans.values()) span.classList.remove("wrong", "corrected");
+  for (const m of mistakes)
+    spans.get(wordKey(m.location))!.classList.add(m.outcome === "missed" ? "wrong" : "corrected");
+}
 
 function reset() {
   said = new Set();
+  events = [];
   results.hidden = true;
   copied.textContent = "";
-  for (const span of spans.values()) span.classList.remove("said", "wrong");
+  for (const span of spans.values()) span.classList.remove("said", "wrong", "corrected");
 }
 
 function describe(error: unknown): string {
@@ -156,7 +170,7 @@ async function stop() {
   const stopping = performance.now();
   try {
     await mic.stop();
-    showResults(session.mistakes().filter(inPassage), seconds, (performance.now() - stopping) / 1000);
+    showResults(findMistakes(events).filter(inPassage), seconds, (performance.now() - stopping) / 1000);
     status.textContent = "Tap Start to go again.";
   } catch (error) {
     status.textContent = describe(error);
@@ -169,7 +183,7 @@ async function stop() {
   }
 }
 
-function showResults(mistakes: CheckerEvent[], seconds: number, secondsBehind: number) {
+function showResults(mistakes: Mistake[], seconds: number, secondsBehind: number) {
   // Tilawa doesn't report an opening it never heard, so a clean pass needs every word followed.
   const complete = said.size === words.length;
   const verdict = mistakes.length
@@ -180,22 +194,35 @@ function showResults(mistakes: CheckerEvent[], seconds: number, secondsBehind: n
         ? "No mistakes, but it didn't hear every word"
         : "It couldn't follow you";
   $("verdict").textContent = verdict;
+  const repeats = findRepeats(events, (w) => indexOf.get(wordKey(w)));
+  const line = (before: string, index: number, after: string) => {
+    const item = document.createElement("li");
+    const word = document.createElement("bdi");
+    word.lang = "ar";
+    word.textContent = words[index].text;
+    item.append(`${before} `, word, after);
+    return item;
+  };
   mistakeList.replaceChildren(
-    ...mistakes.map((m) => {
-      const item = document.createElement("li");
-      const word = document.createElement("bdi");
-      word.lang = "ar";
-      word.textContent = words[indexOf.get(wordKey(m.location))!].text;
-      item.append(`${MISTAKES[m.errorClass] ?? m.errorClass} `, word, ` (ayah ${m.location.ayah})`);
-      return item;
-    }),
+    ...mistakes.map((m) =>
+      line(
+        MISTAKES[m.errorClass] ?? m.errorClass,
+        indexOf.get(wordKey(m.location))!,
+        ` (ayah ${m.location.ayah})${m.outcome === "corrected" ? ", then corrected" : ""}`,
+      ),
+    ),
+    ...repeats.map((i) => line("Went back to", i, ` (ayah ${words[i].key.split(":")[1]})`)),
   );
-  for (const m of mistakes) spans.get(wordKey(m.location))!.classList.add("wrong");
+  markMistakes(mistakes);
   for (const radio of document.querySelectorAll<HTMLInputElement>("input[name=right]")) radio.checked = false;
   note.value = "";
   takes.push({
     result: verdict,
-    mistakes: mistakes.map((m) => `${m.errorClass} ${wordKey(m.location)}`),
+    mistakes: mistakes.map((m) => `${m.outcome} ${m.errorClass} ${wordKey(m.location)}`),
+    wentBackTo: repeats.map((i) => words[i].key),
+    log: events.flatMap((e) =>
+      e.type === "checker" ? [`${round(e.timeMs / 1000)}s ${e.state} ${e.errorClass} ${wordKey(e.location)}`] : [],
+    ),
     wordsFollowed: `${said.size}/${words.length}`,
     seconds: round(seconds),
     secondsBehind: round(secondsBehind),

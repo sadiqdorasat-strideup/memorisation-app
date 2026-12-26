@@ -14,4 +14,5 @@ test("a clean recitation is followed to the end with no mistakes", async ({ page
   await expect(page.locator(".word").last()).toHaveClass(/said/, { timeout: 60_000 });
   await page.click("#toggle");
   await expect(page.locator("#verdict")).toHaveText("Clean pass", { timeout: 30_000 });
+  await expect(page.locator("#mistakes li")).toHaveCount(0);
 });
