@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 180_000,
   use: {
-    ...devices["Desktop Chrome"],
+    ...devices["iPhone 15"], browserName: "chromium",
     baseURL: "http://localhost:4317",
     permissions: ["microphone"],
     launchOptions: {
