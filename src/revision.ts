@@ -1,6 +1,7 @@
 /** The daily warm-up: which finished lessons to recite again today. */
 import { today, type Progress } from "./progress";
 import { lessonRange, words, type Range } from "./quran";
+import { daysBetween } from "./stats";
 
 /** The newest lessons are recited every day. */
 const RECENT = 7;
@@ -10,8 +11,6 @@ const WEAK_DAYS = 7;
 /** On top of an even monthly share, so missed days are caught up gradually instead of piling up. */
 const CATCH_UP = 2;
 
-const daysSince = (date: string) => Math.round((Date.parse(today()) - Date.parse(date)) / 86_400_000);
-
 /** Lessons still to revise today, by index: recent ones in order, then older ones, most overdue first. */
 export function dueToday(p: Progress): number[] {
   const last = (lesson: number) => p.revised[lesson] ?? { on: p.completed[lesson], clean: true };
@@ -20,7 +19,7 @@ export function dueToday(p: Progress): number[] {
   const recent = learned.slice(-RECENT);
   const older = learned.slice(0, -RECENT);
 
-  const overdue = (lesson: number) => daysSince(last(lesson).on) - (last(lesson).clean ? EVERY_DAYS : WEAK_DAYS);
+  const overdue = (lesson: number) => daysBetween(last(lesson).on, today()) - (last(lesson).clean ? EVERY_DAYS : WEAK_DAYS);
   const share = Math.ceil(older.length / EVERY_DAYS) + CATCH_UP;
   const left = share - older.filter((lesson) => !toDo(lesson)).length;
   const due = older

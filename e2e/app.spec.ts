@@ -98,3 +98,24 @@ test("the warm-up brings back recent lessons daily and older ones monthly, weak 
   await button(page, "Go to the new lesson").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Part 1 of/);
 });
+
+test("the progress screen adds up finished lessons", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 2, 10, 9));
+  await page.goto("/");
+  await page.evaluate(() => {
+    // Ten days to the 9th with the 4th missed and two lessons on the 7th. Nothing yet on the 10th.
+    const completed = ["02-28", "03-01", "03-02", "03-03", "03-05", "03-06", "03-07", "03-07", "03-08", "03-09"].map((d) => `2026-${d}`);
+    localStorage.setItem("progress", JSON.stringify({ version: 1, completed, step: 0, passes: 0, tries: [] }));
+  });
+  await page.reload();
+  await button(page, "See your progress").click();
+  await expect(page.getByRole("heading", { name: "5 days in a row" })).toBeVisible();
+  await expect(page.locator(".calendar .done")).toHaveCount(8);
+  await expect(page.getByLabel("7 March, 2 lessons finished")).toBeVisible();
+  await expect(page.locator(".calendar .today")).toHaveText("10");
+  await button(page, "Month before").click();
+  await expect(page.locator(".calendar .done")).toHaveText("28");
+  await expect(page.getByText("At your recent pace of 1.0 lessons a day.")).toBeVisible(); // 10 in 10 days
+  await expect(page.getByRole("heading", { name: "Finish around February 2031" })).toBeVisible(); // 1,793 days on
+  await page.screenshot({ path: "test-results/progress.png", fullPage: true });
+});

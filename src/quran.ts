@@ -97,7 +97,7 @@ const LINES_PER_PART = 1;
 const LONGEST_PART = LINES_PER_PART + 1;
 
 /** Where a word ends, counted in mushaf lines from the start of the Quran. */
-function linesTo(word: number): number {
+export function linesTo(word: number): number {
   const line = lineAt(word);
   const start = lines[line][1];
   const next = lines[line + 1]?.[1] ?? words.length;

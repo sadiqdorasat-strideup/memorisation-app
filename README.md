@@ -5,6 +5,8 @@ A web app for memorising the Quran about five mushaf lines a day, from Al-Baqara
 - **Lesson:** listen to Al-Husary, read each part aloud (about a line, ending with an ayah where it can), then recite it with the words hidden, joining the parts together as you go.
   A lesson runs on to finish an ayah if that takes no more than one extra line, and only splits ayahs longer than six lines.
 - **Test:** the lesson is complete after three clean passes in a row with the text hidden. Any mistake starts the count again. The next lesson is for the next day, or can be started early.
+- **Warm-up:** the last seven lessons come round every day to recite from memory. Older ones come back about once a month, or within a week if the last time had a mistake.
+- **Progress:** a calendar and streak, what's memorised so far, and an estimated finish date.
 - **Any section:** pick any surah and ayahs to recite.
 
 [Tilawa](https://github.com/yazinsai/tilawa) does the listening on the phone. No audio leaves it. Tilawa checks only whole words by default; the app also turns on its checks for harakat, letters and shadda, which count as mistakes, and tajweed, which is shown as notes. `src/mistakes.ts` holds those rules and the false alarms it filters out.

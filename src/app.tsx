@@ -3,10 +3,12 @@ import { useState } from "preact/hooks";
 import { Practice, type Verdict } from "./practice";
 import { afterPass, carryOn, load, parse, PASSES_NEEDED, save, today, todaysLesson, withTry, type Progress, type Try } from "./progress";
 import { ayahRange, describe, lessonCount, lessonRange, linesIn, loadQuran, pageOf, partsOf, surahs, type Range } from "./quran";
+import { ProgressDetails, streakText } from "./progress-screen";
 import { afterRevision, dueToday, revisedToday, revisionRange } from "./revision";
+import { streak } from "./stats";
 import "./style.css";
 
-type Screen = "home" | "revise" | "learn" | "exam" | "any";
+type Screen = "home" | "revise" | "progress" | "learn" | "exam" | "any";
 type Update = (change: (p: Progress) => Progress) => void;
 
 const markDisputed = (p: Progress): Progress => ({
@@ -40,6 +42,12 @@ function App() {
       {saveFailed && <p class="warning">This phone isn't letting the app save. Your progress will be lost when you close it.</p>}
       {screen === "home" && <Home progress={progress} update={update} go={go} />}
       {screen === "revise" && <Revise progress={progress} update={update} go={go} />}
+      {screen === "progress" && (
+        <>
+          <Top title="Your progress" go={go} />
+          <ProgressDetails progress={progress} />
+        </>
+      )}
       {screen === "learn" && <Learn progress={progress} update={update} go={go} />}
       {screen === "exam" && <Exam progress={progress} update={update} go={go} />}
       {screen === "any" && <AnySection progress={progress} update={update} go={go} />}
@@ -122,6 +130,11 @@ function Home({ progress, update, go }: ScreenProps) {
       <section class="card">
         <h2>Test yourself on any section</h2>
         <button type="button" class="quiet" onClick={() => go("any")}>Choose a section</button>
+      </section>
+      <section class="card">
+        <h2>Your progress</h2>
+        <p>{progress.completed.length ? `${streakText(streak(progress.completed))}. ${progress.completed.length} of ${lessonCount.toLocaleString("en")} lessons finished.` : "Your calendar fills in as you finish lessons."}</p>
+        <button type="button" class="quiet" onClick={() => go("progress")}>See your progress</button>
       </section>
       <Extras progress={progress} update={update} />
     </>
@@ -281,7 +294,9 @@ function Exam({ progress, update, go }: ScreenProps) {
         <section class="card">
           <Dots passes={PASSES_NEEDED} />
           <h2>{describe(range)}</h2>
+          <p>{streakText(streak(progress.completed))}. {progress.completed.length} of {lessonCount.toLocaleString("en")} lessons finished.</p>
           <button type="button" class="main" onClick={() => go("home")}>Done for today</button>
+          <button type="button" class="quiet" onClick={() => go("progress")}>See your progress</button>
           {lesson + 1 < lessonCount && (
             <button
               type="button"
