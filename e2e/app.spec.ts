@@ -14,10 +14,10 @@ test("a new lesson starts at Al-Baqarah 1 and remembers its place", async ({ pag
   await expect(page.getByRole("heading", { name: "Al-Baqara 1 to 4" })).toBeVisible();
   await button(page, "Start").click();
   await button(page, "Next").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Part 2 of 4");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Part 2 of 3");
   await page.reload();
   await button(page, "Continue").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Part 2 of 4");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Part 2 of 3");
 });
 
 test("the next lesson can be started early, and the day after works as usual", async ({ page }) => {

@@ -12,7 +12,7 @@ const [textFile, layoutDir, timingFile] = process.argv.slice(2);
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 
 const LINES_PER_LESSON = 5;
-const LONGEST_LESSON = 7.6; // lines
+const LONGEST_LESSON = 6; // lines: one more than usual, to finish an ayah
 /** Lessons start here: Al-Fatihah is already known. */
 const FIRST_SURAH = 2;
 

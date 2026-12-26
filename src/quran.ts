@@ -90,17 +90,40 @@ export function linesIn(range: Range): Line[] {
   return result;
 }
 
-/** Tilawa needs a few words to find its place, so a scrap of a line is practised with its neighbour. */
+/** Tilawa needs a few words to find its place, so shorter scraps join a neighbour. */
 const FEWEST_WORDS = 4;
+/** Parts are about a line, but run on by up to one more to finish an ayah. */
+const LINES_PER_PART = 1;
+const LONGEST_PART = LINES_PER_PART + 1;
 
-/** The parts a lesson is learned in: its mushaf lines, with short scraps joined on. */
+/** Where a word ends, counted in mushaf lines from the start of the Quran. */
+function linesTo(word: number): number {
+  const line = lineAt(word);
+  const start = lines[line][1];
+  const next = lines[line + 1]?.[1] ?? words.length;
+  return line + (word - start + 1) / (next - start);
+}
+
+/** The parts a lesson is learned in. Each ends with an ayah, or with a printed line when the ayah's end is too far off. */
 export function partsOf(range: Range): Range[] {
   const parts: Range[] = [];
-  for (const { from, to } of linesIn(range)) {
-    const previous = parts.at(-1);
-    const short = (r: Range) => r.to - r.from + 1 < FEWEST_WORDS;
-    if (previous && (short({ from, to }) || short(previous))) previous.to = to;
-    else parts.push({ from, to });
+  let from = range.from;
+  while (from <= range.to) {
+    const start = from === 0 ? 0 : linesTo(from - 1);
+    let to = range.to;
+    let best = Infinity;
+    for (let i = from + FEWEST_WORDS - 1; i <= range.to; i++) {
+      const length = linesTo(i) - start;
+      if (length > LONGEST_PART) break;
+      const endsLine = Number.isInteger(linesTo(i));
+      if (!words[i].endsAyah && !endsLine) continue;
+      // Any ayah end in reach beats a line end.
+      const miss = Math.abs(length - LINES_PER_PART) + (words[i].endsAyah ? 0 : LONGEST_PART);
+      if (miss < best) [best, to] = [miss, i];
+    }
+    if (range.to - to < FEWEST_WORDS) to = range.to;
+    parts.push({ from, to });
+    from = to + 1;
   }
   return parts;
 }

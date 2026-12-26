@@ -2,7 +2,8 @@
 
 A web app for memorising the Quran about five mushaf lines a day, from Al-Baqarah to An-Nas. It runs in Safari on an iPhone and can be added to the home screen.
 
-- **Lesson:** listen to Al-Husary, read each line aloud, then recite it with the words hidden, joining the lines together as you go.
+- **Lesson:** listen to Al-Husary, read each part aloud (about a line, ending with an ayah where it can), then recite it with the words hidden, joining the parts together as you go.
+  A lesson runs on to finish an ayah if that takes no more than one extra line, and only splits ayahs longer than six lines.
 - **Test:** the lesson is complete after three clean passes in a row with the text hidden. Any mistake starts the count again. The next lesson is for the next day, or can be started early.
 - **Any section:** pick any surah and ayahs to recite.
 

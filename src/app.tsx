@@ -125,12 +125,12 @@ function Dots({ passes }: { passes: number }) {
   );
 }
 
-/** Learn each line, joining it to the ones before: line 1, line 2, lines 1-2, line 3, lines 1-3, … */
-function stepsOf(range: Range): { title: string; range: Range }[] {
+/** Learn each part, joining it to the ones before: part 1, part 2, parts 1-2, part 3, parts 1-3, … */
+function stepsOf(range: Range): { title: string; range: Range; joined: boolean }[] {
   const parts = partsOf(range);
   return parts.flatMap((part, i) => [
-    { title: `Part ${i + 1} of ${parts.length}`, range: part },
-    ...(i ? [{ title: `Parts 1 to ${i + 1} together`, range: { from: range.from, to: part.to } }] : []),
+    { title: `Part ${i + 1} of ${parts.length}`, range: part, joined: false },
+    ...(i ? [{ title: `Parts 1 to ${i + 1} together`, range: { from: range.from, to: part.to }, joined: true }] : []),
   ]);
 }
 
@@ -161,18 +161,21 @@ function Learn({ progress, update, go }: ScreenProps) {
       </>
     );
 
-  const { title, range } = steps[step];
+  const { title, range, joined } = steps[step];
   return (
     <>
       <Top title={title} go={go}>
         <progress max={steps.length} value={step} aria-label="Progress through this lesson" />
+        <p>
+          <strong>{describe(range)}</strong>. All the parts make up {done ? "this" : "today's"} lesson, {describe(lessonRange(lesson))}.
+        </p>
         <p>Listen, read it aloud, then hide the words and say it from memory.</p>
       </Top>
       <Practice
         key={step}
         range={range}
         mode="learn"
-        startHidden={range.from !== range.to && title.includes("together")}
+        startHidden={joined}
         onResult={(verdict, record, wasHidden) => {
           update((p) => withTry(p, record));
           setClean(verdict === "clean" && wasHidden);
