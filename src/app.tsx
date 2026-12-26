@@ -3,9 +3,10 @@ import { useState } from "preact/hooks";
 import { Practice, type Verdict } from "./practice";
 import { afterPass, carryOn, load, parse, PASSES_NEEDED, save, today, todaysLesson, withTry, type Progress, type Try } from "./progress";
 import { ayahRange, describe, lessonCount, lessonRange, linesIn, loadQuran, pageOf, partsOf, surahs, type Range } from "./quran";
+import { afterRevision, dueToday, revisedToday, revisionRange } from "./revision";
 import "./style.css";
 
-type Screen = "home" | "learn" | "exam" | "any";
+type Screen = "home" | "revise" | "learn" | "exam" | "any";
 type Update = (change: (p: Progress) => Progress) => void;
 
 const markDisputed = (p: Progress): Progress => ({
@@ -38,6 +39,7 @@ function App() {
     <main>
       {saveFailed && <p class="warning">This phone isn't letting the app save. Your progress will be lost when you close it.</p>}
       {screen === "home" && <Home progress={progress} update={update} go={go} />}
+      {screen === "revise" && <Revise progress={progress} update={update} go={go} />}
       {screen === "learn" && <Learn progress={progress} update={update} go={go} />}
       {screen === "exam" && <Exam progress={progress} update={update} go={go} />}
       {screen === "any" && <AnySection progress={progress} update={update} go={go} />}
@@ -72,6 +74,7 @@ function Home({ progress, update, go }: ScreenProps) {
   const range = finished ? null : lessonRange(lesson);
   const started = progress.step > 0 || progress.passes > 0;
   const next = done && lesson + 1 < lessonCount ? lessonRange(lesson + 1) : null;
+  const due = dueToday(progress);
   const extra = !done && progress.completed.at(-1) === today();
 
   return (
@@ -79,13 +82,22 @@ function Home({ progress, update, go }: ScreenProps) {
       <header>
         <h1>{done ? "Today's lesson is done" : finished ? "You've finished every lesson" : extra ? "Extra lesson" : "Today's lesson"}</h1>
       </header>
+      {due.length > 0 && (
+        <section class="card">
+          <p class="eyebrow">Warm up first</p>
+          <h2>{due.length} {due.length === 1 ? "lesson" : "lessons"} to recite from memory</h2>
+          <p>Your newest lessons come round every day, and older ones about once a month.</p>
+          <button type="button" class="main" onClick={() => go("revise")}>{revisedToday(progress) ? "Continue the warm-up" : "Start the warm-up"}</button>
+        </section>
+      )}
+      {!due.length && revisedToday(progress) > 0 && <p>Your warm-up is done for today.</p>}
       {range && (
         <section class="card">
           <p class="eyebrow">Lesson {lesson + 1} of {lessonCount.toLocaleString("en")}</p>
           <h2>{describe(range)}</h2>
           <p>{lessonFacts(range)}</p>
           {!done && progress.passes > 0 && <Dots passes={progress.passes} />}
-          <button type="button" class="main" onClick={() => go("learn")}>{done ? "Practise it again" : started ? "Continue" : "Start"}</button>
+          <button type="button" class={due.length ? "quiet" : "main"} onClick={() => go("learn")}>{done ? "Practise it again" : started ? "Continue" : "Start"}</button>
           {!done && <button type="button" class="quiet" onClick={() => go("exam")}>Take the test</button>}
         </section>
       )}
@@ -186,6 +198,62 @@ function Learn({ progress, update, go }: ScreenProps) {
         {step > 0 && <button type="button" class="quiet" onClick={() => move(step - 1)}>Back</button>}
         <button type="button" class={clean ? "main" : "quiet"} onClick={() => move(step + 1)}>Next</button>
       </nav>
+    </>
+  );
+}
+
+function Revise({ progress, update, go }: ScreenProps) {
+  const [queue] = useState(() => dueToday(progress)); // fixed, so the count doesn't shift as each one is done
+  const [at, setAt] = useState(0);
+  const [heard, setHeard] = useState(false);
+  const { done } = todaysLesson(progress);
+
+  if (at >= queue.length) {
+    const left = dueToday(progress).length;
+    return (
+      <>
+        <Top title={left ? "End of the warm-up" : "Warm-up done"} go={go}>
+          {left > 0 && <p>{left} {left === 1 ? "lesson is" : "lessons are"} still to recite. You can come back to {left === 1 ? "it" : "them"} from Home.</p>}
+        </Top>
+        <button type="button" class="main" onClick={() => go(done ? "home" : "learn")}>{done ? "Done" : "Go to the new lesson"}</button>
+      </>
+    );
+  }
+
+  const lesson = queue[at];
+  const range = revisionRange(lesson);
+  return (
+    <>
+      <Top title={`Warm-up, ${at + 1} of ${queue.length}`} go={go}>
+        <progress max={queue.length} value={at} aria-label="Progress through the warm-up" />
+        <p><strong>{describe(range)}</strong> from memory, once. If it has a mistake, it comes back sooner.</p>
+      </Top>
+      <Practice
+        key={lesson}
+        range={range}
+        mode="revision"
+        exam
+        startLabel="Start reciting"
+        onResult={(verdict, record) => {
+          update((p) => {
+            const kept = withTry(p, record);
+            return verdict === "incomplete" ? kept : afterRevision(kept, lesson, verdict === "clean");
+          });
+          if (verdict !== "incomplete") setHeard(true);
+        }}
+        onDispute={() => update((p) => markDisputed({ ...p, revised: { ...p.revised, [lesson]: { on: today(), clean: true } } }))}
+      />
+      <button
+        type="button"
+        class={heard ? "main" : "quiet"}
+        onClick={() => {
+          setAt(at + 1);
+          setHeard(false);
+          scrollTo(0, 0);
+        }}
+      >
+        {heard ? "Next" : "Skip for now"}
+      </button>
     </>
   );
 }

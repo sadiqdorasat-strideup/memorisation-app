@@ -66,3 +66,35 @@ test("a clean recitation is followed to the end", async ({ page }) => {
   await expect(page.locator(".word:not(.said)")).toHaveCount(0);
   expect((await saved(page)).tries.at(-1).result).toBe("clean");
 });
+
+test("the warm-up brings back recent lessons daily and older ones monthly, weak ones sooner", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 2, 1, 9));
+  await page.goto("/");
+  const day = (n: number) => new Date(Date.UTC(2026, 2, 1 - n)).toISOString().slice(0, 10);
+  // 40 lessons, one a day up to yesterday. Saved before the warm-up existed, so nothing says when they were revised.
+  const old = { version: 1, completed: Array.from({ length: 40 }, (_, i) => day(40 - i)), step: 0, passes: 0, tries: [] };
+  const open = async (progress: object) => {
+    await page.evaluate((p) => localStorage.setItem("progress", JSON.stringify(p)), progress);
+    await page.reload();
+  };
+  const title = page.getByRole("heading", { name: /to recite from memory/ });
+
+  await open(old);
+  await expect(page.getByText("Lesson 41 of")).toBeVisible();
+  await expect(title).toHaveText("11 lessons to recite from memory"); // 7 recent and, of 11 overdue, a day's share of 4
+
+  const revised = Object.fromEntries(old.completed.map((_, i) => [i, { on: day(8), clean: i !== 3 }]));
+  await open({ ...old, revised });
+  await expect(title).toHaveText("8 lessons to recite from memory"); // 7 recent and the weak one
+  await page.clock.setFixedTime(new Date(2026, 1, 27, 9)); // two days earlier: too soon for the weak one
+  await open({ ...old, completed: old.completed.slice(0, 38), revised });
+  await expect(title).toHaveText("7 lessons to recite from memory");
+
+  await button(page, "Start the warm-up").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Warm-up, 1 of 7");
+  await expect(button(page, "Hear Al-Husary")).toHaveCount(0);
+  for (let i = 0; i < 7; i++) await button(page, "Skip for now").click();
+  await expect(page.getByText("7 lessons are still to recite")).toBeVisible();
+  await button(page, "Go to the new lesson").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Part 1 of/);
+});

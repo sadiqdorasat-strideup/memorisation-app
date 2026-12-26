@@ -36,7 +36,7 @@ interface Props {
   range: Range;
   /** What this is, for the report. */
   mode: string;
-  /** A test: the words stay hidden, there is no reciter, and a hint counts as a mistake. */
+  /** From memory: the words stay hidden, and the reciter is only there after a mistake. */
   exam?: boolean;
   startHidden?: boolean;
   startLabel?: string;
@@ -60,6 +60,7 @@ export function Practice({ range, mode, exam = false, startHidden = false, start
   const [repeat, setRepeat] = useState(false);
   const [playingWord, setPlayingWord] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const canListen = !exam || result?.verdict === "mistakes";
   const recitation = useRef<Recitation | null>(null);
   const playback = useRef<Playback | null>(null);
   const hints = useRef<ReadonlySet<number>>(hinted);
@@ -187,12 +188,12 @@ export function Practice({ range, mode, exam = false, startHidden = false, start
         </div>
       ) : (
         <>
-          {!exam && (
+          {canListen && (
             <button type="button" class="quiet" onClick={() => listen(range)}>
               {isPlaying ? "Stop Al-Husary" : "Hear Al-Husary"}
             </button>
           )}
-          {!exam && (
+          {canListen && (
             <div class="row">
               <label><input type="checkbox" checked={slow} disabled={isPlaying} onChange={(e) => setSlow(e.currentTarget.checked)} /> Slower</label>
               <label><input type="checkbox" checked={repeat} disabled={isPlaying} onChange={(e) => setRepeat(e.currentTarget.checked)} /> Repeat</label>

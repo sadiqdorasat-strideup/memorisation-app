@@ -26,11 +26,13 @@ export interface Progress {
   passes: number;
   /** The local date the reciter chose to carry on past the day's lesson. It only matters that day. */
   extra?: string;
+  /** When each finished lesson, by index, was last revised, and whether that went without a mistake. */
+  revised: Record<number, { on: string; clean: boolean }>;
   /** Recent recitations, to check Tilawa's judgement with. */
   tries: Try[];
 }
 
-const empty = (): Progress => ({ version: 1, completed: [], step: 0, passes: 0, tries: [] });
+const empty = (): Progress => ({ version: 1, completed: [], step: 0, passes: 0, revised: {}, tries: [] });
 
 export function today(): string {
   const d = new Date();
@@ -41,15 +43,17 @@ const whole = (n: unknown, max: number): n is number => Number.isInteger(n) && (
 
 export function parse(text: string): Progress {
   const p = JSON.parse(text) as Partial<Progress> | null;
+  const isDate = (d: unknown) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
   const valid =
     p?.version === 1 &&
     Array.isArray(p.completed) &&
     p.completed.length <= lessonCount &&
-    p.completed.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) &&
+    p.completed.every(isDate) &&
+    Object.values(p.revised ?? {}).every((r) => isDate(r?.on) && typeof r.clean === "boolean") &&
     whole(p.step, 1000) &&
     whole(p.passes, PASSES_NEEDED);
   if (!valid) throw new Error("This isn't a backup from this app.");
-  return { ...empty(), ...p, tries: Array.isArray(p.tries) ? p.tries : [] };
+  return { ...empty(), ...p, revised: p.revised ?? {}, tries: Array.isArray(p.tries) ? p.tries : [] };
 }
 
 export function load(): Progress {
