@@ -33,6 +33,7 @@ const MISTAKES: Record<string, string> = {
 interface Take {
   result: string;
   mistakes: string[];
+  notHeard: string[];
   wentBackTo: string[];
   /** Everything Tilawa suspected, with times, to check its judgement against what was really said. */
   log: string[];
@@ -93,9 +94,9 @@ function onEvent(e: EngineEvent) {
 const inPassage = (m: Mistake) => indexOf.has(wordKey(m.location));
 
 function markMistakes(mistakes: Mistake[]) {
-  for (const span of spans.values()) span.classList.remove("wrong", "corrected");
+  for (const span of spans.values()) span.classList.remove("wrong", "corrected", "unclear");
   for (const m of mistakes)
-    spans.get(wordKey(m.location))!.classList.add(m.outcome === "missed" ? "wrong" : "corrected");
+    spans.get(wordKey(m.location))!.classList.add(m.outcome === "missed" ? "wrong" : m.outcome);
 }
 
 function reset() {
@@ -103,7 +104,7 @@ function reset() {
   events = [];
   results.hidden = true;
   copied.textContent = "";
-  for (const span of spans.values()) span.classList.remove("said", "wrong", "corrected");
+  for (const span of spans.values()) span.classList.remove("said", "wrong", "corrected", "unclear");
 }
 
 function describe(error: unknown): string {
@@ -186,9 +187,12 @@ async function stop() {
 function showResults(mistakes: Mistake[], seconds: number, secondsBehind: number) {
   // Tilawa doesn't report an opening it never heard, so a clean pass needs every word followed.
   const complete = said.size === words.length;
-  const verdict = mistakes.length
-    ? `${mistakes.length} ${mistakes.length === 1 ? "mistake" : "mistakes"} found`
-    : complete
+  const certain = mistakes.filter((m) => m.outcome !== "unclear").length;
+  const verdict = certain
+    ? `${certain} ${certain === 1 ? "mistake" : "mistakes"} found`
+    : mistakes.length
+      ? "No definite mistakes, but some words were unclear"
+      : complete
       ? "Clean pass"
       : said.size
         ? "No mistakes, but it didn't hear every word"
@@ -206,7 +210,7 @@ function showResults(mistakes: Mistake[], seconds: number, secondsBehind: number
   mistakeList.replaceChildren(
     ...mistakes.map((m) =>
       line(
-        MISTAKES[m.errorClass] ?? m.errorClass,
+        m.outcome === "unclear" ? "Not sure about" : (MISTAKES[m.errorClass] ?? m.errorClass),
         indexOf.get(wordKey(m.location))!,
         ` (ayah ${m.location.ayah})${m.outcome === "corrected" ? ", then corrected" : ""}`,
       ),
@@ -219,6 +223,7 @@ function showResults(mistakes: Mistake[], seconds: number, secondsBehind: number
   takes.push({
     result: verdict,
     mistakes: mistakes.map((m) => `${m.outcome} ${m.errorClass} ${wordKey(m.location)}`),
+    notHeard: words.filter((_, i) => !said.has(i)).map((w) => w.key),
     wentBackTo: repeats.map((i) => words[i].key),
     log: events.flatMap((e) =>
       e.type === "checker" ? [`${round(e.timeMs / 1000)}s ${e.state} ${e.errorClass} ${wordKey(e.location)}`] : [],

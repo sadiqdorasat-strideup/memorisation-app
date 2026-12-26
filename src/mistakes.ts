@@ -3,12 +3,15 @@ import type { CheckerEvent, EngineEvent } from "@tilawa/core";
 /**
  * "missed": the reader carried on without putting it right.
  * "corrected": they went back or tried again and got it right.
+ * "unclear": Tilawa suspected something but couldn't hear well enough to decide.
  */
 export interface Mistake {
-  outcome: "missed" | "corrected";
+  outcome: "missed" | "corrected" | "unclear";
   errorClass: string;
   location: { surah: number; ayah: number; word: number };
 }
+
+const CERTAINTY = { missed: 2, corrected: 1, unclear: 0 };
 
 /** A new suspicion this soon after another one ends means Tilawa changed its mind about the same slip. */
 const SAME_SLIP_MS = 500;
@@ -36,16 +39,16 @@ export function findMistakes(events: EngineEvent[]): Mistake[] {
   for (const [id, { event, at }] of final) {
     const { errorClass, location } = event;
     if (event.state === "confirmed") mistakes.push({ outcome: "missed", errorClass, location });
+    else if (event.state === "uncertain") mistakes.push({ outcome: "unclear", errorClass, location });
     else if (event.state === "resolved" && !replaced(id, event, at))
       mistakes.push({ outcome: "corrected", errorClass, location });
   }
-  // One slip can be reported at two neighbouring words. Keep the one that wasn't put right.
+  // One slip can be reported at two neighbouring words. Keep the most certain one.
   return mistakes.filter(
     (m) =>
-      m.outcome === "missed" ||
       !mistakes.some(
         ({ outcome, location: l }) =>
-          outcome === "missed" &&
+          CERTAINTY[outcome] > CERTAINTY[m.outcome] &&
           l.surah === m.location.surah &&
           l.ayah === m.location.ayah &&
           Math.abs(l.word - m.location.word) <= 1,
